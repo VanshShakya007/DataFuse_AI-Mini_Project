@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DataFuse AI</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="{{ url_for('plotly_js') }}"></script>
+</head>
+<body>
+<header class="appbar">
+  <div class="app-name">DataFuse AI <span>Automated Data Analysis and Preprocessing Platform</span></div>
+  <div class="version-switch">
+    <label for="versionSelect">Dataset version:</label>
+    <select id="versionSelect">
+      <option value="processed">Processed copy</option>
+      <option value="original">Original data</option>
+    </select>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- ============ Sidebar ============ -->
+  <aside class="sidebar">
+    <nav id="nav">
+      <button class="nav-item active" data-section="upload">Dashboard and Upload</button>
+      <button class="nav-item" data-section="profiling">Data Profiling</button>
+      <button class="nav-item" data-section="eda">Exploratory Analysis</button>
+      <button class="nav-item" data-section="preprocessing">Preprocessing</button>
+      <button class="nav-item" data-section="features">Feature Engineering</button>
+      <button class="nav-item" data-section="ml">ML Recommendations</button>
+      <button class="nav-item" data-section="download">Download and Export</button>
+    </nav>
+    <div class="sidebar-foot"><div class="foot-label">Current dataset</div><div id="sidebarFile">No dataset loaded</div></div>
+  </aside>
+
+  <main class="main">
+    <h1 id="pageTitle">Dashboard and Upload</h1>
+
+    <div id="alertBox"></div>
+
+    <!-- ============ Upload ============ -->
+    <section id="section-upload" class="section active">
+      <div class="card">
+        <h2>Upload a dataset</h2>
+        <p class="muted">Supported formats: CSV (.csv), Excel (.xlsx, .xls), JSON (.json), TSV (.tsv) and text (.txt) files that contain a table. Maximum size 50 MB.</p>
+        <div class="row">
+          <input type="file" id="fileInput" accept=".csv,.xlsx,.xls,.json,.tsv,.txt">
+          <button class="btn primary" id="btnUpload">Upload and analyse</button>
+        </div>
+        <div class="row" id="sheetRow" hidden>
+          <label>Worksheet <select id="sheetSelect"></select></label>
+          <button class="btn" id="btnSheet">Load worksheet</button>
+        </div>
+      </div>
+
+      <div id="datasetInfo" hidden>
+        <div class="card"><h2>Dataset summary</h2><div id="infoCards"></div></div>
+        <div class="card">
+          <div class="card-head">
+            <h2>Data preview</h2>
+            <label class="inline">Rows <select id="previewRows"><option>10</option><option>25</option><option>50</option><option>100</option></select></label>
+          </div>
+          <div id="previewTable"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Profiling ============ -->
+    <section id="section-profiling" class="section">
+      <div class="card"><h2>Summary</h2><div id="profileCards"></div></div>
+      <div class="card"><h2>Columns</h2><div id="colTable"></div></div>
+      <div class="card"><h2>Numerical statistics</h2><div id="numTable"></div></div>
+      <div class="card"><h2>Categorical summary</h2><div id="catTable"></div></div>
+    </section>
+
+    <!-- ============ EDA ============ -->
+    <section id="section-eda" class="section">
+      <div class="card">
+        <h2>Create a chart</h2>
+        <div class="form-row">
+          <label>Chart type
+            <select id="chartType">
+              <option value="histogram">Histogram</option>
+              <option value="bar">Bar chart</option>
+              <option value="box">Box plot</option>
+              <option value="scatter">Scatter plot</option>
+              <option value="heatmap">Correlation heatmap</option>
+            </select>
+          </label>
+          <label data-field="x"><span id="labelX">Column</span><select id="chartX"></select></label>
+          <label data-field="y"><span id="labelY">Column</span><select id="chartY"></select></label>
+          <label data-field="color"><span id="labelColor">Color by (optional)</span><select id="chartColor"></select></label>
+          <label data-field="bins">Bins <input type="number" id="chartBins" value="20" min="2" max="200"></label>
+          <button class="btn primary" id="btnChart">Generate chart</button>
+        </div>
+      </div>
+      <div class="card"><div id="chartArea" class="chart-area"><p class="muted">Choose a chart type and columns, then click "Generate chart".</p></div></div>
+    </section>
+
+    <!-- ============ Preprocessing ============ -->
+    <section id="section-preprocessing" class="section">
+      <div class="card">
+        <h2>Choose operations</h2>
+        <p class="muted">Operations run on the processed copy in this order: duplicates, missing values, outliers, encoding, scaling. The original data is never changed.</p>
+        <div class="op-grid">
+          <div class="op">
+            <h3>1. Duplicates</h3>
+            <label class="check"><input type="checkbox" id="opDup"> Remove duplicate rows</label>
+          </div>
+          <div class="op">
+            <h3>2. Missing values</h3>
+            <label>Numerical columns
+              <select id="opNumMissing">
+                <option value="none">Do nothing</option><option value="mean">Fill with mean</option>
+                <option value="median">Fill with median</option><option value="mode">Fill with mode</option>
+              </select></label>
+            <label>Categorical columns
+              <select id="opCatMissing"><option value="none">Do nothing</option><option value="mode">Fill with mode</option></select></label>
+          </div>
+          <div class="op">
+            <h3>3. Outliers (IQR method)</h3>
+            <label>Action
+              <select id="opOutlier">
+                <option value="none">Do nothing</option><option value="remove">Remove rows with outliers</option>
+                <option value="cap">Cap values at IQR limits</option>
+              </select></label>
+            <button class="btn" id="btnOutliers">Detect outliers</button>
+          </div>
+          <div class="op">
+            <h3>4. One-hot encoding</h3>
+            <div class="mini-actions"><button class="link" data-target="encodeList" data-check="1">Select all</button><button class="link" data-target="encodeList" data-check="0">Clear</button></div>
+            <div class="check-list" id="encodeList"></div>
+            <label class="check"><input type="checkbox" id="opDropFirst"> Drop first category of each column</label>
+          </div>
+          <div class="op">
+            <h3>5. Scaling</h3>
+            <label>Method
+              <select id="opScaling">
+                <option value="none">Do nothing</option><option value="standard">StandardScaler</option>
+                <option value="minmax">MinMaxScaler</option>
+              </select></label>
+            <div class="mini-actions"><button class="link" data-target="scaleList" data-check="1">Select all</button><button class="link" data-target="scaleList" data-check="0">Clear</button></div>
+            <div class="check-list" id="scaleList"></div>
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="btnApply">Apply operations</button>
+          <button class="btn" id="btnReset">Reset to original</button>
+        </div>
+        <div id="preprocessResult"></div>
+      </div>
+      <div class="card" id="outlierCard" hidden><h2>Outlier report</h2><div id="outlierResult"></div></div>
+    </section>
+
+    <!-- ============ Feature engineering ============ -->
+    <section id="section-features" class="section">
+      <div class="card">
+        <h2>Extract day, month and year from dates</h2>
+        <div id="dateInfo"></div>
+        <div class="check-list" id="dateList"></div>
+        <div class="row">
+          <label class="check"><input type="checkbox" class="datePart" value="day" checked> Day</label>
+          <label class="check"><input type="checkbox" class="datePart" value="month" checked> Month</label>
+          <label class="check"><input type="checkbox" class="datePart" value="year" checked> Year</label>
+          <button class="btn primary" id="btnDates">Create date features</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Create a new numerical feature</h2>
+        <div class="form-row">
+          <label>Column A <select id="featA"></select></label>
+          <label>Operation
+            <select id="featOp">
+              <option value="add">A + B</option><option value="subtract">A - B</option>
+              <option value="multiply">A x B</option><option value="divide">A / B</option>
+              <option value="square">A squared</option><option value="log1p">log(1 + A)</option>
+            </select></label>
+          <label id="featBWrap">Column B <select id="featB"></select></label>
+          <label>New column name (optional) <input type="text" id="featName" placeholder="auto name"></label>
+          <button class="btn primary" id="btnFeature">Create feature</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Constant columns</h2>
+        <div id="constantInfo"></div>
+        <button class="btn" id="btnDropConstant">Drop constant columns</button>
+      </div>
+
+      <div class="card">
+        <h2>Highly correlated numerical columns</h2>
+        <div class="form-row">
+          <label>Correlation threshold <input type="number" id="corrThreshold" value="0.9" min="0.1" max="1" step="0.05"></label>
+          <button class="btn" id="btnFindCorr">Find pairs</button>
+          <button class="btn" id="btnDropCorr">Drop one column of each pair</button>
+        </div>
+        <div id="corrInfo"></div>
+      </div>
+    </section>
+
+    <!-- ============ ML ============ -->
+    <section id="section-ml" class="section">
+      <div class="card">
+        <h2>Select the target column</h2>
+        <p class="muted">The target is the column you want to predict. Recommendations use the dataset version selected at the top right.</p>
+        <div class="form-row">
+          <label>Target column <select id="mlTarget"></select></label>
+          <button class="btn primary" id="btnMl">Get recommendations</button>
+        </div>
+      </div>
+      <div id="mlResult"></div>
+    </section>
+
+    <!-- ============ Download ============ -->
+    <section id="section-download" class="section">
+      <div class="card">
+        <h2>Download the processed dataset</h2>
+        <p class="muted" id="downloadSummary"></p>
+        <div class="row">
+          <a class="btn primary" href="/download/csv" data-download>Cleaned CSV</a>
+          <a class="btn primary" href="/download/excel" data-download>Cleaned Excel</a>
+          <a class="btn" href="/download/report" data-download>Analysis report (.txt)</a>
+        </div>
+      </div>
+      <div class="card"><h2>Operations applied so far</h2><div id="historyList"></div></div>
+    </section>
+  </main>
+</div>
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>
